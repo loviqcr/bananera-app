@@ -1,6 +1,6 @@
 import { repos } from '../db/repos.js';
 import { auth } from './auth.js';
-import { elemento, crearFormulario, mostrarDialogo, tarjetaEstadistica, listaRegistros, formatearFecha, hoyISO } from '../ui.js';
+import { elemento, crearFormulario, mostrarDialogo, tarjetaEstadistica, listaRegistros, listaPaginada, formatearFecha, hoyISO } from '../ui.js';
 
 const FRECUENCIA_DEFECTO = { deshija: 45, dermaticida: 120, fertilizacion: 22 };
 const NOMBRE_LABOR = { deshija: 'deshija', dermaticida: 'nematicida', fertilizacion: 'fertilización' };
@@ -111,8 +111,8 @@ async function renderizarSiembra(contenedor, contexto) {
 
   contenedor.appendChild(elemento('h2', { class: 'titulo-pantalla', style: 'font-size:1.1rem', texto: 'Siembras registradas' }));
   contenedor.appendChild(
-    listaRegistros(
-      ordenadas.slice(0, 15),
+    listaPaginada(ordenadas, 15, (filasPagina) => listaRegistros(
+      filasPagina,
       (f) => {
         const { variedad, limpio } = separarVariedad(f.observaciones);
         return {
@@ -154,7 +154,7 @@ async function renderizarSiembra(contenedor, contexto) {
             }
           : undefined,
       }
-    )
+    ))
   );
 }
 
@@ -204,8 +204,8 @@ function renderizarLaborConFrecuencia(tabla, tipoLabor, etiquetaAccion, camposEx
 
     contenedor.appendChild(elemento('h2', { class: 'titulo-pantalla', style: 'font-size:1.1rem', texto: 'Historial' }));
     contenedor.appendChild(
-      listaRegistros(
-        ordenadas.slice(0, 15),
+      listaPaginada(ordenadas, 15, (filasPagina) => listaRegistros(
+        filasPagina,
         (f) => {
           const estado = estadoProximaFecha(f.proxima_fecha);
           const resumen = formatearResumen
@@ -253,7 +253,7 @@ function renderizarLaborConFrecuencia(tabla, tipoLabor, etiquetaAccion, camposEx
               }
             : undefined,
         }
-      )
+      ))
     );
   };
 }
