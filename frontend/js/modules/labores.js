@@ -71,13 +71,15 @@ function formularioSimple(nombre, fincaId, extraCampos, alGuardarExtra) {
 
 async function renderizarSiembra(contenedor, contexto) {
   contenedor.innerHTML = '';
-  const [areas, filas, esAdmin, todasLasAreas] = await Promise.all([
+  const [areas, filas, esAdmin, todasLasAreas, todasLasFincas] = await Promise.all([
     opcionesAreas(contexto.fincaId),
     repos.listarPorFinca('labores_siembra', contexto.fincaId),
     esAdministrador(),
     repos.listarTodos('areas'), // nombre del área para la lista — aparte de `areas` (que se limita a la finca activa, para los selects de los formularios)
+    repos.listarTodos('fincas'),
   ]);
   const nombreArea = Object.fromEntries(todasLasAreas.map((a) => [a.id, a.nombre]));
+  const nombreFinca = Object.fromEntries(todasLasFincas.map((f) => [f.id, f.nombre]));
   const ordenadas = filas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 
   if (contexto.fincaId !== 'todas') {
@@ -116,7 +118,7 @@ async function renderizarSiembra(contenedor, contexto) {
       (f) => {
         const { variedad, limpio } = separarVariedad(f.observaciones);
         return {
-          titulo: `${formatearFecha(f.fecha)} · ${f.nombre || 'Siembra'}`,
+          titulo: `${contexto.fincaId === 'todas' ? `${nombreFinca[f.finca_id] ?? 'Finca'} · ` : ''}${formatearFecha(f.fecha)} · ${f.nombre || 'Siembra'}`,
           subtitulo: [nombreArea[f.area_id] ?? 'Sin área', variedad || null, f.cantidad ? `Cantidad: ${f.cantidad}` : null, limpio || null].filter(Boolean).join(' · '),
         };
       },
@@ -161,14 +163,16 @@ async function renderizarSiembra(contenedor, contexto) {
 function renderizarLaborConFrecuencia(tabla, tipoLabor, etiquetaAccion, camposExtra, mapearDatos, formatearResumen, valoresParaEditar) {
   return async function render(contenedor, contexto) {
     contenedor.innerHTML = '';
-    const [areas, filas, dias, esAdmin, todasLasAreas] = await Promise.all([
+    const [areas, filas, dias, esAdmin, todasLasAreas, todasLasFincas] = await Promise.all([
       opcionesAreas(contexto.fincaId),
       repos.listarPorFinca(tabla, contexto.fincaId),
       obtenerFrecuenciaDias(tipoLabor),
       esAdministrador(),
       repos.listarTodos('areas'),
+      repos.listarTodos('fincas'),
     ]);
     const nombreArea = Object.fromEntries(todasLasAreas.map((a) => [a.id, a.nombre]));
+    const nombreFinca = Object.fromEntries(todasLasFincas.map((f) => [f.id, f.nombre]));
     const ordenadas = filas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 
     contenedor.appendChild(
@@ -212,7 +216,7 @@ function renderizarLaborConFrecuencia(tabla, tipoLabor, etiquetaAccion, camposEx
             ? formatearResumen(f, nombreArea)
             : { titulo: formatearFecha(f.fecha), subtitulo: `Próxima: ${formatearFecha(f.proxima_fecha)}` };
           return {
-            titulo: resumen.titulo,
+            titulo: `${contexto.fincaId === 'todas' ? `${nombreFinca[f.finca_id] ?? 'Finca'} · ` : ''}${resumen.titulo}`,
             subtitulo: resumen.subtitulo,
             valor: estado?.texto,
             tono: estado?.clase === 'insignia--rojo' ? 'tono-alerta' : estado?.clase === 'insignia--ambar' ? 'tono-ambar' : 'tono-verde',

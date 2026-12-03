@@ -156,7 +156,10 @@ usuariosRouter.delete('/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'No podés eliminar tu propio usuario' });
     }
     const { rows } = await pool.query(
-      `UPDATE usuarios SET eliminado_at = now(), activo = false
+      `UPDATE usuarios
+       SET eliminado_at = now(),
+           activo = false,
+           usuario = usuario || '_eliminado_' || extract(epoch from now())::bigint
        WHERE id = $1 AND eliminado_at IS NULL
        RETURNING id`,
       [req.params.id]
