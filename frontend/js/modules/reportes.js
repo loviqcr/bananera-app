@@ -8,6 +8,35 @@ function inicioMesISO() {
   return `${hoyISO().slice(0, 7)}-01`;
 }
 
+function haceMesesISO(n) {
+  const d = new Date(hoyISO() + 'T00:00:00');
+  d.setMonth(d.getMonth() - n, 1);
+  return d.toISOString().slice(0, 10);
+}
+
+const NOMBRES_MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function etiquetaMes(mesISO) {
+  const [anio, mes] = mesISO.split('-');
+  return `${NOMBRES_MESES[Number(mes) - 1]} ${anio}`;
+}
+
+/** Convierte filas sueltas de embolse en una fila por mes (y por finca, si se ven todas) con el total sumado. */
+function agruparEmbolsePorMes(filas, incluirFinca) {
+  const grupos = new Map();
+  for (const f of filas) {
+    if (!f.fecha) continue;
+    const mes = f.fecha.slice(0, 7);
+    const clave = `${mes}|${incluirFinca ? f.finca_id : '_'}`;
+    if (!grupos.has(clave)) grupos.set(clave, { mes, finca_id: incluirFinca ? f.finca_id : null, total: 0, registros: 0 });
+    const grupo = grupos.get(clave);
+    grupo.total += Number(f.cantidad || 0);
+    grupo.registros += 1;
+  }
+  return Array.from(grupos.values())
+    .map((g) => ({ ...g, mesEtiqueta: etiquetaMes(g.mes) }))
+    .sort((a, b) => (a.mes === b.mes ? String(a.finca_id).localeCompare(String(b.finca_id)) : b.mes.localeCompare(a.mes)));
+}
+
 async function mapaNombres(tabla, campoNombre = 'nombre') {
   const filas = await repos.listarTodos(tabla);
   return Object.fromEntries(filas.map((f) => [f.id, f[campoNombre]]));
@@ -100,6 +129,16 @@ async function definicionesReportes() {
         { titulo: 'Cantidad', leer: (f) => f.cantidad ?? 0 },
       ],
       totalizar: (filas) => [{ titulo: 'Total', valor: filas.reduce((s, f) => s + Number(f.cantidad || 0), 0) }],
+    },
+    embolse_mensual: {
+      etiqueta: 'Embolse — resumen mensual', tabla: 'embolse', agruparPorMes: true,
+      columnas: [
+        { titulo: 'Mes', leer: (f) => f.mesEtiqueta },
+        { titulo: 'Finca', leer: (f) => (f.finca_id ? fincas[f.finca_id] ?? '' : '') },
+        { titulo: 'Registros', leer: (f) => f.registros },
+        { titulo: 'Total', leer: (f) => f.total },
+      ],
+      totalizar: (filas) => [{ titulo: 'Total general', valor: filas.reduce((s, f) => s + Number(f.total || 0), 0) }],
     },
     corta: {
       etiqueta: 'Corta', tabla: 'corta',
@@ -227,7 +266,11 @@ async function renderizarReportesEstandar(contenedor, contexto) {
       let filas = await repos.listarPorFinca(definicionActual.tabla, contexto.fincaId);
       filas = filas.filter((f) => (!f.fecha || (f.fecha >= campoDesde.value && f.fecha <= campoHasta.value)));
       if (selectorArea.value) filas = filas.filter((f) => f.area_id === selectorArea.value);
-      filas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+      if (definicionActual.agruparPorMes) {
+        filas = agruparEmbolsePorMes(filas, contexto.fincaId === 'todas');
+      } else {
+        filas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+      }
       filasActuales = filas;
 
       zonaResultado.innerHTML = '';
@@ -259,7 +302,10 @@ async function renderizarReportesEstandar(contenedor, contexto) {
       zonaResultado.appendChild(envoltorioTabla);
     }
 
-    selectorTipo.addEventListener('change', actualizar);
+    selectorTipo.addEventListener('change', () => {
+      if (definiciones[selectorTipo.value].agruparPorMes) campoDesde.value = haceMesesISO(11);
+      actualizar();
+    });
     selectorArea.addEventListener('change', actualizar);
     campoDesde.addEventListener('change', actualizar);
     campoHasta.addEventListener('change', actualizar);
